@@ -4,6 +4,24 @@ import time
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
 
 
+def _launch_browser(p, headless: bool = False):
+    """Launches system Google Chrome first, falling back to Microsoft Edge."""
+    for channel in ("chrome", "msedge"):
+        try:
+            return p.chromium.launch(channel=channel, headless=headless)
+        except Exception:
+            continue
+
+    # Final fallback if running in a dev environment with bundled Chromium
+    try:
+        return p.chromium.launch(headless=headless)
+    except Exception as exc:
+        raise RuntimeError(
+            "Could not find Google Chrome or Microsoft Edge on this PC. "
+            "Please install either browser and try again."
+        ) from exc
+
+
 def normalize_form_url(raw_url: str) -> str:
     """Converts any Google Form URL (/edit, ?usp=..., etc.) into a clean /viewform URL."""
     url = raw_url.strip()
@@ -12,12 +30,10 @@ def normalize_form_url(raw_url: str) -> str:
     if not url.startswith("http"):
         url = "https://" + url
 
-    # Match standard Google Form URL pattern up to the form ID
     match = re.search(r"(https?://docs\.google\.com/forms/d/(?:e/)?[a-zA-Z0-9_-]+)", url)
     if match:
         return f"{match.group(1)}/viewform"
 
-    # Fallback: strip trailing path segments like /edit or /viewform and append /viewform
     url = re.sub(r"/(edit|viewform|formResponse).*$", "", url)
     return url.rstrip("/") + "/viewform"
 
@@ -27,144 +43,30 @@ def _extract_card_title(card) -> str:
     heading = card.locator('[role="heading"]')
     if heading.count() > 0:
         title = heading.first.inner_text().strip()
-        # Remove trailing required asterisk and newlines
         title = re.sub(r"\s*\*\s*$", "", title).replace("\n", " ").strip()
         if title:
             return title
+
     lines = [line.strip() for line in card.inner_text().splitlines() if line.strip()]
     return lines[0] if lines else "Untitled Question"
 
 
-def scan_google_form(raw_url: str, headless: bool = False, log_callback=print) -> list[dict]:
-    """
-    Opens the Google Form, steps through all pages (clicking 'Next'),
-    and extracts every question's title, page number, type, and options.
-    """
-    url = normalize_form_url(raw_url)
-    if not url:
-        raise ValueError("Please enter a valid Google Form URL.")
-
-    questions_data = []
-
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=headless)
-        page = browser.new_page()
-        try:
-            log_callback(f"Opening form: {url}")
-            page.goto(url, wait_until="domcontentloaded")
-            page.wait_for_timeout(2000)
-
-            page_num = 1
-            while True:
-                log_callback(f"Scanning Page {page_num}...")
-                cards = page.locator('div[role="listitem"]')
-                count = cards.count()
-
-                if count == 0:
-                    raise RuntimeError(
-                        "No questions detected. If the form requires sign-in, please sign in or check the URL."
-                    )
-
-                for i in range(count):
-                    card = cards.nth(i)
-                    title = _extract_card_title(card)
-
-                    radios = card.locator('[role="radio"]')
-                    checkboxes = card.locator('[role="checkbox"]')
-                    listboxes = card.locator('[role="listbox"]')
-                    textboxes = card.locator('input[type="text"], textarea')
-
-                    if radios.count() > 0:
-                        options = []
-                        for r in range(radios.count()):
-                            lbl = radios.nth(r).get_attribute("aria-label") or radios.nth(r).inner_text().strip()
-                            if lbl:
-                                options.append(lbl)
-                        questions_data.append({
-                            "page": page_num,
-                            "title": title,
-                            "type": "radio",
-                            "options": options,
-                            "pool": list(options),  # Default pool = all choices
-                        })
-                    elif checkboxes.count() > 0:
-                        options = []
-                        for c in range(checkboxes.count()):
-                            lbl = checkboxes.nth(c).get_attribute("aria-label") or checkboxes.nth(c).inner_text().strip()
-                            if lbl:
-                                options.append(lbl)
-                        questions_data.append({
-                            "page": page_num,
-                            "title": title,
-                            "type": "checkbox",
-                            "options": options,
-                            "pool": list(options),
-                        })
-                    elif listboxes.count() > 0:
-                        listboxes.first.click()
-                        page.wait_for_timeout(350)
-                        options_locator = page.locator('div[role="option"]')
-                        options = []
-                        for option_index in range(options_locator.count()):
-                            option = options_locator.nth(option_index)
-                            if option.is_visible():
-                                option_text = option.inner_text().strip()
-                                if option_text and option_text.lower() != "choose":
-                                    options.append(option_text)
-                        page.keyboard.press("Escape")
-                        page.wait_for_timeout(200)
-
-                        questions_data.append({
-                            "page": page_num,
-                            "title": title,
-                            "type": "dropdown",
-                            "options": options,
-                            "pool": list(options),
-                        })
-                    elif textboxes.count() > 0:
-                        questions_data.append({
-                            "page": page_num,
-                            "title": title,
-                            "type": "text",
-                            "options": [],
-                            "pool": ["Sample response 1", "Sample response 2"],
-                        })
-
-                # Check if there is a 'Next' button to scan further pages
-                next_btn = page.get_by_role("button", name="Next", exact=True)
-                if next_btn.count() > 0 and next_btn.first.is_visible():
-                    # To move to the next page during scanning, fill required fields temporarily
-                    _quick_dummy_fill(page)
-                    next_btn.first.click()
-                    page.wait_for_timeout(1200)
-                    page_num += 1
-                else:
-                    break
-
-            log_callback(f"Scan complete! Found {len(questions_data)} questions across {page_num} page(s).")
-            return questions_data
-
-        finally:
-            browser.close()
-
-
 def _select_dropdown_option(page, card, target_label: str | None = None):
-    """Opens a Google Forms dropdown and selects a specific or random valid option."""
+    """Opens a Google Forms listbox dropdown and picks either a specific label or a random valid option."""
     listbox = card.locator('[role="listbox"]').first
     listbox.click()
     page.wait_for_timeout(350)
 
-    # Google Forms renders open dropdown options globally in the DOM.
     options = page.locator('div[role="option"]')
     valid_indices = []
     matched_idx = None
 
     for i in range(options.count()):
-        option = options.nth(i)
-        if not option.is_visible():
+        opt = options.nth(i)
+        if not opt.is_visible():
             continue
 
-        text = option.inner_text().strip()
+        text = opt.inner_text().strip()
         if not text or text.lower() == "choose":
             continue
 
@@ -202,6 +104,135 @@ def _quick_dummy_fill(page):
             textboxes.first.fill("test")
 
 
+def scan_google_form(raw_url: str, headless: bool = False, log_callback=print) -> list[dict]:
+    """
+    Opens the Google Form, steps through all pages (clicking 'Next'),
+    and extracts every question's title, page number, type, and options.
+    """
+    url = normalize_form_url(raw_url)
+    if not url:
+        raise ValueError("Please enter a valid Google Form URL.")
+
+    questions_data = []
+
+    with sync_playwright() as p:
+        browser = _launch_browser(p, headless=headless)
+        page = browser.new_page()
+        try:
+            log_callback(f"Opening form: {url}")
+            page.goto(url, wait_until="domcontentloaded")
+            page.wait_for_timeout(2000)
+
+            page_num = 1
+            while True:
+                log_callback(f"Scanning Page {page_num}...")
+                cards = page.locator('div[role="listitem"]')
+                count = cards.count()
+
+                if count == 0:
+                    raise RuntimeError(
+                        "No questions detected. If the form requires sign-in, turn off Headless Mode and check the URL."
+                    )
+
+                for i in range(count):
+                    card = cards.nth(i)
+                    title = _extract_card_title(card)
+
+                    radios = card.locator('[role="radio"]')
+                    checkboxes = card.locator('[role="checkbox"]')
+                    listboxes = card.locator('[role="listbox"]')
+                    textboxes = card.locator('input[type="text"], textarea')
+
+                    if radios.count() > 0:
+                        options = []
+                        for r in range(radios.count()):
+                            lbl = (
+                                radios.nth(r).get_attribute("aria-label")
+                                or radios.nth(r).inner_text().strip()
+                            )
+                            if lbl:
+                                options.append(lbl)
+
+                        questions_data.append(
+                            {
+                                "page": page_num,
+                                "title": title,
+                                "type": "radio",
+                                "options": options,
+                                "pool": list(options),
+                            }
+                        )
+                    elif checkboxes.count() > 0:
+                        options = []
+                        for c in range(checkboxes.count()):
+                            lbl = (
+                                checkboxes.nth(c).get_attribute("aria-label")
+                                or checkboxes.nth(c).inner_text().strip()
+                            )
+                            if lbl:
+                                options.append(lbl)
+
+                        questions_data.append(
+                            {
+                                "page": page_num,
+                                "title": title,
+                                "type": "checkbox",
+                                "options": options,
+                                "pool": list(options),
+                            }
+                        )
+                    elif listboxes.count() > 0:
+                        listboxes.first.click()
+                        page.wait_for_timeout(350)
+                        opts = page.locator('div[role="option"]')
+                        options = []
+                        for o in range(opts.count()):
+                            if opts.nth(o).is_visible():
+                                txt = opts.nth(o).inner_text().strip()
+                                if txt and txt.lower() != "choose":
+                                    options.append(txt)
+
+                        page.keyboard.press("Escape")
+                        page.wait_for_timeout(200)
+
+                        questions_data.append(
+                            {
+                                "page": page_num,
+                                "title": title,
+                                "type": "dropdown",
+                                "options": options,
+                                "pool": list(options),
+                            }
+                        )
+                    elif textboxes.count() > 0:
+                        questions_data.append(
+                            {
+                                "page": page_num,
+                                "title": title,
+                                "type": "text",
+                                "options": [],
+                                "pool": ["Sample response 1", "Sample response 2"],
+                            }
+                        )
+
+                next_btn = page.get_by_role("button", name="Next", exact=True)
+                if next_btn.count() > 0 and next_btn.first.is_visible():
+                    _quick_dummy_fill(page)
+                    next_btn.first.click()
+                    page.wait_for_timeout(1200)
+                    page_num += 1
+                else:
+                    break
+
+            log_callback(
+                f"Scan complete! Found {len(questions_data)} questions across {page_num} page(s)."
+            )
+            return questions_data
+
+        finally:
+            browser.close()
+
+
 def _fill_page_from_config(page, page_questions: list[dict]):
     """Fills all question cards on the current page using user-defined pools."""
     cards = page.locator('div[role="listitem"]')
@@ -214,12 +245,15 @@ def _fill_page_from_config(page, page_questions: list[dict]):
         card = cards.nth(i)
         title = _extract_card_title(card)
 
-        # Match card to configured question by title (or fallback to index)
         q_cfg = next((q for q in page_questions if q["title"] == title), None)
         if q_cfg is None and i < len(page_questions):
             q_cfg = page_questions[i]
 
-        pool = [item.strip() for item in (q_cfg.get("pool", []) if q_cfg else []) if item.strip()]
+        pool = [
+            item.strip()
+            for item in (q_cfg.get("pool", []) if q_cfg else [])
+            if item.strip()
+        ]
 
         radios = card.locator('[role="radio"]')
         checkboxes = card.locator('[role="checkbox"]')
@@ -277,14 +311,13 @@ def run_submissions(
     url = normalize_form_url(raw_url)
     completed = 0
 
-    # Group configured questions by page number
     pages_map: dict[int, list[dict]] = {}
     for q in questions_config:
         p_num = int(q.get("page", 1))
         pages_map.setdefault(p_num, []).append(q)
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=headless)
+        browser = _launch_browser(p, headless=headless)
         page = browser.new_page()
         try:
             page.goto(url, wait_until="domcontentloaded")
@@ -297,7 +330,6 @@ def run_submissions(
 
                 current_page_num = 1
 
-                # Loop through pages until Submit button is found
                 while True:
                     if stop_flag_fn():
                         break
@@ -323,9 +355,9 @@ def run_submissions(
                 if stop_flag_fn():
                     break
 
-                # Verify submission confirmation
                 success_text = page.get_by_text("Your response has been recorded", exact=False)
                 success_text.wait_for(state="visible", timeout=10000)
+
                 completed += 1
                 log_callback(f"Confirmed submission {completed}/{target_count}")
                 if progress_callback:
@@ -339,7 +371,6 @@ def run_submissions(
                 another.click()
                 page.wait_for_timeout(1200)
 
-                # Human-like delay between runs
                 time.sleep(random.uniform(2.0, 4.0))
 
         except PlaywrightTimeoutError:
@@ -349,4 +380,3 @@ def run_submissions(
         finally:
             log_callback(f"Finished. Total confirmed submissions: {completed}")
             browser.close()
-
