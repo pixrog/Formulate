@@ -4,20 +4,7 @@ Formulate is a native Windows desktop automation utility designed for testing, s
 
 Built with Python, Playwright, and CustomTkinter, Formulate removes the need to write or maintain hardcoded browser scripts for individual surveys. Users can paste a Google Form link, automatically scan its multi-page structure and question types, define custom pools of answers, and execute controlled test runs with real-time progress logging.
 
-## Table of Contents
-
-1. [Overview and Architecture](#overview-and-architecture)
-2. [Feature Breakdown](#feature-breakdown)
-3. [Installation Guide](#installation-guide)
-   - [Option A: Standalone Windows Installer](#option-a-standalone-windows-installer-recommended-for-end-users)
-   - [Option B: Running from Source Code](#option-b-running-from-source-code-for-developers)
-4. [Step-by-Step User Guide](#step-by-step-user-guide)
-5. [Response Pool Syntax and Weighting](#response-pool-syntax-and-weighting)
-6. [Presets and Configuration Management](#presets-and-configuration-management)
-7. [Building from Source and Packaging](#building-from-source-and-packaging)
-8. [Limitations and Responsible Use](#limitations-and-responsible-use)
-
----
+<img width="1917" height="1078" alt="Screenshot 2026-12-21 154016" src="https://github.com/user-attachments/assets/b99d29d8-3613-4d01-902d-f6214793e5a0" />
 
 ## Overview and Architecture
 
@@ -25,12 +12,10 @@ Traditional form-filling scripts require developers to inspect HTML elements man
 
 Formulate separates the automation engine from the form configuration through a two-layer architecture:
 
-- **Automation Engine (`form_engine.py`):** Uses Microsoft Playwright (Chromium) to render live Google Forms, traverse multi-section forms by detecting pagination controls, extract question titles and input types directly from the Document Object Model (DOM), and execute randomized submissions with human-like pacing and confirmation checks.
+- **Automation Engine (`form_engine.py`):** Uses Microsoft Playwright to hook directly into the user's pre-installed Google Chrome or Microsoft Edge browser, traverse multi-section forms by detecting pagination controls, extract question titles and input types directly from the Document Object Model (DOM), and execute randomized submissions with human-like pacing and confirmation checks.
 - **Desktop Interface (`form_gui.py`):** Provides a responsive, multi-threaded CustomTkinter graphical user interface. Browser scanning and submission loops run on background daemon threads, keeping the desktop window responsive while users monitor logs, track progress, or abort execution.
 
-<img width="1917" height="1078" alt="Screenshot 2026-12-21 154016" src="https://github.com/user-attachments/assets/9fceac0f-eebd-40c6-9bc5-917c6b0f4b1c" />
-
-## Feature Breakdown
+## Complete Feature Breakdown
 
 ### 1. Automatic URL Normalization
 
@@ -40,23 +25,23 @@ When the URL field loses focus or a scan begins, Formulate parses the form ident
 
 ### 2. Automated Multi-Page Form Scanner
 
-Clicking **Auto-Scan Form** launches a browser session that inspects the live form.
+Clicking Auto-Scan Form launches a browser session that inspects the live form.
 
 The scanner:
 
 - Detects visible question containers (`div[role="listitem"]`) on the active page.
 - Extracts exact question headings while removing required-field asterisks (`*`) and excess whitespace.
 - Identifies supported input types and populates editable response pools with available choices.
-- Fills temporary dummy values to pass required-field validation, clicks **Next** across each section, and maps every question to its corresponding page number.
+- Fills temporary dummy values to pass required-field validation, clicks Next across each section, and maps every question to its corresponding page number.
 
 ### 3. Supported Question Types
 
 Formulate recognizes and interacts with four primary Google Forms input types:
 
-- **Multiple Choice (`radio`):** Locates `role="radio"` elements and selects an option at random from the configured pool using exact `aria-label` matching.
-- **Checkboxes (`checkbox`):** Locates `role="checkbox"` elements and selects a randomized subset of between one and four options, or up to the pool size.
-- **Dropdown Menus (`dropdown`):** Interacts with Google Forms' custom `role="listbox"` components, triggers the dropdown overlay, filters out the default **Choose** placeholder, and clicks the target `role="option"`.
-- **Short Answer and Paragraph (`text`):** Locates `input[type="text"]` and `textarea` fields and inserts a randomly selected string from the user's custom text pool.
+- **Multiple Choice (radio):** Locates `role="radio"` elements and selects an option at random from the configured pool using exact `aria-label` matching.
+- **Checkboxes (checkbox):** Locates `role="checkbox"` elements and selects a randomized subset of between one and four options, or up to the pool size.
+- **Dropdown Menus (dropdown):** Interacts with Google Forms' custom `role="listbox"` components, triggers the dropdown overlay, filters out the default Choose placeholder, and clicks the target `role="option"`.
+- **Short Answer and Paragraph (text):** Locates `input[type="text"]` and `textarea` fields and inserts a randomly selected string from the user's custom text pool.
 
 ### 4. Customizable Response Pools
 
@@ -68,7 +53,7 @@ Users can remove unwanted choices, add custom text paragraphs, or duplicate spec
 
 Forms with dynamic conditional logic or branching sections may contain questions that cannot be reached in a single linear scan.
 
-Users can click **+ Add Question Manually** to create custom question cards by specifying:
+Users can click + Add Question Manually to create custom question cards by specifying:
 
 - Target page number
 - Input type
@@ -79,9 +64,9 @@ Unnecessary cards can be removed with a single click.
 
 ### 6. Headless Mode Toggle
 
-Users can toggle **Headless Mode (Hide Browser)** from the main control bar.
+Users can toggle Headless Mode (Hide Browser) from the main control bar.
 
-- **Visible Mode (unchecked):** Opens a visible Chromium window so users can observe the automation, verify element selection, or complete manual sign-in prompts if required.
+- **Visible Mode (unchecked):** Opens a visible browser window so users can observe the automation, verify element selection, or complete manual sign-in prompts if required.
 - **Headless Mode (checked):** Runs scanning and submission loops in the background without displaying a browser window.
 
 ### 7. Submission Loop and Confirmation Verification
@@ -90,20 +75,20 @@ Formulate checks for a successful submission rather than assuming that clicking 
 
 During each iteration, it:
 
-- Traverses pages dynamically until the **Submit** button is reached.
-- Waits for Google Forms' **Your response has been recorded** confirmation text before incrementing the progress counter.
-- Clicks **Submit another response** and introduces a randomized delay of 2–4 seconds between runs.
+- Traverses pages dynamically until the Submit button is reached.
+- Waits for Google Forms' Your response has been recorded confirmation text before incrementing the progress counter.
+- Clicks Submit another response and introduces a randomized delay of 2–4 seconds between runs.
 - Stops safely and reports the cause in the log console if a network timeout, missing element, or verification prompt interrupts the process.
 
 ### 8. Non-Blocking Execution and Stop Control
 
-Users can specify a target submission count and monitor live status updates (`Progress: X / Y`) alongside a timestamped activity log.
+Users can specify a target submission count and monitor live status updates (Progress: X / Y) alongside a timestamped activity log.
 
-Clicking **Stop** signals the background worker thread to finish its current step cleanly and close the browser without crashing the application.
+Clicking Stop signals the background worker thread to finish its current step cleanly and close the browser without crashing the application.
 
 ### 9. JSON Preset System
 
-Complete form configurations can be exported to a `.json` file using **Save Preset (JSON)** and reloaded using **Load Preset (JSON)**.
+Complete form configurations can be exported to a `.json` file using Save Preset (JSON) and reloaded using Load Preset (JSON).
 
 Presets include:
 
@@ -114,15 +99,26 @@ Presets include:
 - Question types
 - Custom response pools
 
+### 10. Lightweight Native Browser Fallback
+
+Rather than bundling a ~300 MB standalone Chromium binary, Formulate automatically detects and uses the system's existing Google Chrome installation, falling back seamlessly to Microsoft Edge (pre-installed on Windows 10 and Windows 11). This keeps the standalone installer lightweight (~5 MB) and ensures the browser engine stays up to date automatically.
+
 ## Installation Guide
 
 ### Option A: Standalone Windows Installer (Recommended for End Users)
 
 End users do not need Python, Playwright, or any developer dependencies installed.
 
-1. Download `Formulate_Setup.exe` from the repository's **Releases** section.
+#### Prerequisites
+
+- Windows 10 or Windows 11
+- Google Chrome or Microsoft Edge installed (Microsoft Edge is included by default on Windows)
+
+#### Setup Steps
+
+1. Download `Formulate_Setup.exe` (~5 MB) from the repository's Releases section.
 2. Double-click `Formulate_Setup.exe` to launch the installation wizard.
-3. **Windows SmartScreen note:** Because the executable is not signed with a commercial Authenticode certificate, Windows Defender SmartScreen may display a prompt stating **Windows protected your PC**.
+3. Windows SmartScreen note: Because the executable is not signed with a commercial Authenticode certificate, Windows Defender SmartScreen may display a prompt stating Windows protected your PC. Click More info, then click Run anyway.
 4. Follow the on-screen prompts to select an installation directory and optionally create a Desktop shortcut.
 5. Launch Formulate from the Desktop or Windows Start Menu.
 
@@ -131,31 +127,31 @@ End users do not need Python, Playwright, or any developer dependencies installe
 #### Prerequisites
 
 - Python 3.10 or higher
-- Windows 10 or Windows 11
-- macOS and Linux may also be compatible when running directly through Python, although taskbar AppUserModelID calls are Windows-specific.
+- Windows 10 or Windows 11 (macOS and Linux are also compatible when running directly through Python, although taskbar AppUserModelID calls are Windows-specific)
+- Google Chrome or Microsoft Edge installed locally (or Playwright's bundled Chromium as a fallback)
 
 #### Setup Steps
 
-1. **Clone or download the repository** into a local directory:
+1. Clone or download the repository into a local directory:
 
    ```bash
    git clone https://github.com/pixrog/formulate.git
    cd formulate
    ```
 
-2. **Install the required Python libraries:**
+2. Install the required Python libraries:
 
    ```bash
    py -m pip install customtkinter playwright
    ```
 
-3. **Install the Chromium browser binary required by Playwright:**
+3. (Optional) Install Playwright's Chromium binary only if neither Google Chrome nor Microsoft Edge is installed on your machine:
 
    ```bash
    py -m playwright install chromium
    ```
 
-4. **Launch the application:**
+4. Launch the application:
 
    ```bash
    py form_gui.py
@@ -165,36 +161,36 @@ End users do not need Python, Playwright, or any developer dependencies installe
 
 ### 1. Enter the Form URL
 
-Copy the link to your Google Form and paste it into the **Google Form URL** field at the top of the window.
+Copy the link to your Google Form and paste it into the Google Form URL field at the top of the window.
 
 Clicking outside the field automatically formats the link to end in `/viewform`.
 
 ### 2. Scan the Form Structure
 
-Click **Auto-Scan Form**.
+Click Auto-Scan Form.
 
 Wait while Formulate opens the form, moves through each page, and populates the scrollable workspace with cards for every detected question.
 
 ### 3. Configure Response Pools
 
-- For `radio`, `checkbox`, and `dropdown` questions, the scanner automatically lists the available options. Delete any lines you do not want selected.
-- For `text` questions, replace the default placeholder lines with your own text responses. Enter one response per line.
+- For radio, checkbox, and dropdown questions, the scanner automatically lists the available options. Delete any lines you do not want selected.
+- For text questions, replace the default placeholder lines with your own text responses. Enter one response per line.
 
 ### 4. Save Your Configuration (Optional)
 
-Click **Save Preset (JSON)** to store your setup locally so you can reuse or share the same form profile later.
+Click Save Preset (JSON) to store your setup locally so you can reuse or share the same form profile later.
 
 ### 5. Set Run Parameters
 
-- Enter the desired number of iterations in the **Submissions Count** field.
-- Leave **Headless Mode** unchecked for your first one or two test runs so you can verify that every question is filled accurately.
-- After verification, enable **Headless Mode** if you want subsequent runs to execute in the background.
+- Enter the desired number of iterations in the Submissions Count field.
+- Leave Headless Mode unchecked for your first one or two test runs so you can verify that every question is filled accurately.
+- After verification, enable Headless Mode if you want subsequent runs to execute in the background.
 
 ### 6. Execute and Monitor
 
-Click **Start Submissions**.
+Click Start Submissions.
 
-Monitor the log console and progress indicator at the bottom of the window. Click **Stop** if you need to halt execution early.
+Monitor the log console and progress indicator at the bottom of the window. Click Stop if you need to halt execution early.
 
 ## Response Pool Syntax and Weighting
 
@@ -251,7 +247,7 @@ Developers and advanced users can create or edit preset files outside the GUI us
 
 ## Building from Source and Packaging
 
-To compile Formulate into a standalone Windows executable and installer:
+To compile Formulate into a lightweight (~5 MB) standalone Windows executable and installer:
 
 ### 1. Install PyInstaller
 
@@ -259,18 +255,9 @@ To compile Formulate into a standalone Windows executable and installer:
 py -m pip install pyinstaller
 ```
 
-### 2. Bundle Chromium Locally
+### 2. Compile the Executable
 
-Set `PLAYWRIGHT_BROWSERS_PATH=0` so Playwright stores the browser binary inside its package directory, allowing it to be included in the build.
-
-```bat
-set PLAYWRIGHT_BROWSERS_PATH=0
-py -m playwright install chromium
-```
-
-### 3. Compile the Executable
-
-Ensure `app_icon.ico` is in the root directory, then run:
+Ensure `app_icon.ico` is in the root directory and run PyInstaller without bundling Chromium browsers:
 
 ```bash
 py -m PyInstaller --clean --noconfirm --onedir --windowed --icon="app_icon.ico" --add-data="app_icon.ico;." --collect-all customtkinter --collect-all playwright --name "Formulate" form_gui.py
@@ -282,9 +269,9 @@ This generates the standalone application folder at:
 dist\Formulate\
 ```
 
-### 4. Create the Windows Installer
+### 3. Create the Windows Installer
 
-Open `installer.iss` in the Inno Setup Compiler and press **Ctrl + F9** to package `dist\Formulate\` into:
+Open installer.iss in the Inno Setup Compiler and press Ctrl + F9 to package `dist\Formulate\` into:
 
 ```text
 Output\Formulate_Setup.exe
