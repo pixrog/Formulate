@@ -1,6 +1,6 @@
 # Formulate
 
-Formulate is a native Windows desktop automation utility designed for testing, stress-testing, and generating synthetic response datasets for Google Forms.
+Formulate a native Windows desktop automation utility designed for testing, stress-testing, and generating synthetic response datasets for Google Forms.
 
 Built with Python, Playwright, and CustomTkinter, Formulate removes the need to write or maintain hardcoded browser scripts for individual surveys. Users can paste a Google Form link, automatically scan its multi-page structure and question types, define custom pools of answers, and execute controlled test runs with real-time progress logging.
 
