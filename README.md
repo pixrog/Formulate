@@ -7,7 +7,7 @@ Built with Python, Playwright, and CustomTkinter, Formulate removes the need to 
 ## Table of Contents
 
 1. [Overview and Architecture](#overview-and-architecture)
-2. [Complete Feature Breakdown](#complete-feature-breakdown)
+2. [Feature Breakdown](#feature-breakdown)
 3. [Installation Guide](#installation-guide)
    - [Option A: Standalone Windows Installer](#option-a-standalone-windows-installer-recommended-for-end-users)
    - [Option B: Running from Source Code](#option-b-running-from-source-code-for-developers)
@@ -28,7 +28,9 @@ Formulate separates the automation engine from the form configuration through a 
 - **Automation Engine (`form_engine.py`):** Uses Microsoft Playwright (Chromium) to render live Google Forms, traverse multi-section forms by detecting pagination controls, extract question titles and input types directly from the Document Object Model (DOM), and execute randomized submissions with human-like pacing and confirmation checks.
 - **Desktop Interface (`form_gui.py`):** Provides a responsive, multi-threaded CustomTkinter graphical user interface. Browser scanning and submission loops run on background daemon threads, keeping the desktop window responsive while users monitor logs, track progress, or abort execution.
 
-## Complete Feature Breakdown
+<img width="1917" height="1078" alt="Screenshot 2026-12-21 154016" src="https://github.com/user-attachments/assets/9fceac0f-eebd-40c6-9bc5-917c6b0f4b1c" />
+
+## Feature Breakdown
 
 ### 1. Automatic URL Normalization
 
