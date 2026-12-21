@@ -15,7 +15,7 @@ Formulate separates the automation engine from the form configuration through a 
 - **Automation Engine (`form_engine.py`):** Uses Microsoft Playwright to hook directly into the user's pre-installed Google Chrome or Microsoft Edge browser, traverse multi-section forms by detecting pagination controls, extract question titles and input types directly from the Document Object Model (DOM), and execute randomized submissions with human-like pacing and confirmation checks.
 - **Desktop Interface (`form_gui.py`):** Provides a responsive, multi-threaded CustomTkinter graphical user interface. Browser scanning and submission loops run on background daemon threads, keeping the desktop window responsive while users monitor logs, track progress, or abort execution.
 
-## Complete Feature Breakdown
+## Feature Breakdown
 
 ### 1. Automatic URL Normalization
 
@@ -101,7 +101,7 @@ Presets include:
 
 ### 10. Lightweight Native Browser Fallback
 
-Rather than bundling a ~300 MB standalone Chromium binary, Formulate automatically detects and uses the system's existing Google Chrome installation, falling back seamlessly to Microsoft Edge (pre-installed on Windows 10 and Windows 11). This keeps the standalone installer lightweight (~5 MB) and ensures the browser engine stays up to date automatically.
+Rather than bundling a ~300 MB standalone Chromium binary, Formulate automatically detects and uses the system's existing Google Chrome installation, falling back seamlessly to Microsoft Edge (pre-installed on Windows 10 and Windows 11). This keeps the standalone installer lightweight (~41.6 MB) and ensures the browser engine stays up to date automatically.
 
 ## Installation Guide
 
